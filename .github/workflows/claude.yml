@@ -1,19 +1,25 @@
-# Claude no repositorio da Algebra Linear Computacional.
+# COMO USAR, em portugues:
 #
-# Como usar: escreva @claude em qualquer comentario de issue ou pull request
-# deste repositorio, com a pergunta junto. Exemplos:
+# Abra uma issue neste repositorio (aba Issues, botao New issue) e escreva
+# @claude junto com a pergunta. Ele responde ali mesmo, num comentario.
 #
 #   @claude explica linha por linha o que o back_subs.py faz
-#   @claude escreve o teste que prova que matrix_product recusa dimensao errada
-#   @claude o professor pediu a decomposicao LU, faz um lu.py no mesmo estilo
+#   @claude por que matrix_product confere n != p antes de multiplicar?
+#   @claude escreve a decomposicao LU no mesmo estilo dos arquivos daqui
 #
-# Autenticacao: usa CLAUDE_CODE_OAUTH_TOKEN, que vem da ASSINATURA do Rafael.
-# Nao usa chave de API paga. Repositorio publico tem minutos de Actions
-# gratuitos, entao o conjunto sai de graca.
+# Autentica por CLAUDE_CODE_OAUTH_TOKEN, que usa a ASSINATURA do Rafael.
+# Nao gasta chave de API paga, e repositorio publico tem Actions gratuito.
 #
-# Montado pela Vera em 18/08/2026.
+# So quem tem acesso de escrita no repositorio consegue acionar. Colega nao
+# dispara o bot sem permissao.
+#
+# As permissoes abaixo sao de LEITURA: o Claude responde em comentario, mas
+# nao escreve arquivo nem abre pull request sozinho. Se um dia quiser que ele
+# comite, trocar contents e pull-requests para write.
+#
+# Montado em 18/08/2026 pelo /install-github-app.
 
-name: Claude
+name: Claude Code
 
 on:
   issue_comment:
@@ -21,25 +27,45 @@ on:
   pull_request_review_comment:
     types: [created]
   issues:
-    types: [opened]
+    types: [opened, assigned]
+  pull_request_review:
+    types: [submitted]
 
 jobs:
   claude:
-    if: contains(github.event.comment.body, '@claude') || contains(github.event.issue.body, '@claude')
+    if: |
+      (github.event_name == 'issue_comment' && contains(github.event.comment.body, '@claude')) ||
+      (github.event_name == 'pull_request_review_comment' && contains(github.event.comment.body, '@claude')) ||
+      (github.event_name == 'pull_request_review' && contains(github.event.review.body, '@claude')) ||
+      (github.event_name == 'issues' && (contains(github.event.issue.body, '@claude') || contains(github.event.issue.title, '@claude')))
     runs-on: ubuntu-latest
-    timeout-minutes: 20
     permissions:
-      contents: write
-      pull-requests: write
-      issues: write
+      contents: read
+      pull-requests: read
+      issues: read
       id-token: write
-      actions: read
+      actions: read # Required for Claude to read CI results on PRs
     steps:
-      - uses: actions/checkout@v6
+      - name: Checkout repository
+        uses: actions/checkout@v4
         with:
           fetch-depth: 1
 
-      - uses: anthropics/claude-code-action@v1
+      - name: Run Claude Code
+        id: claude
+        uses: anthropics/claude-code-action@v1
         with:
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
-          claude_args: "--max-turns 12"
+
+          # This is an optional setting that allows Claude to read CI results on PRs
+          additional_permissions: |
+            actions: read
+
+          # Optional: Give a custom prompt to Claude. If this is not specified, Claude will perform the instructions specified in the comment that tagged it.
+          # prompt: 'Update the pull request description to include a summary of changes.'
+
+          # Optional: Add claude_args to customize behavior and configuration
+          # See https://github.com/anthropics/claude-code-action/blob/main/docs/usage.md
+          # or https://code.claude.com/docs/en/cli-reference for available options
+          # claude_args: '--allowed-tools Bash(gh pr *)'
+
